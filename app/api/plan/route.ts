@@ -62,6 +62,7 @@ Use real places and restaurants. Costs are numbers in rupees.`;
       );
 
       data = await response.json();
+      console.log("Gemini status:", response.status, data?.error?.message);
 
       const isBusy = response.status === 503 || response.status === 429;
       if (!isBusy) break; // success or a different error, so stop retrying
