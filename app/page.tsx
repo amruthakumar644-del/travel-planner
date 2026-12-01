@@ -2,19 +2,38 @@
 
 import { useState } from "react";
 
+// These "types" describe the shape of the data the AI sends back
+type Place = { name: string; description: string; estimatedCost: number };
+type Restaurant = { name: string; cuisine: string; estimatedCost: number };
+type Day = {
+  day: number;
+  title: string;
+  places: Place[];
+  restaurants: Restaurant[];
+};
+type Trip = {
+  destination: string;
+  days: Day[];
+  totalEstimatedCost: number;
+};
+
 export default function Home() {
-  // These variables remember what the user types
+  // What the user types
   const [destination, setDestination] = useState("");
   const [budget, setBudget] = useState("");
   const [days, setDays] = useState("3");
 
-  // This remembers the text we show after clicking Generate
-  const [result, setResult] = useState("");
+  // The trip we get back, plus loading and error states
+  const [trip, setTrip] = useState<Trip | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   // This runs when the user clicks the Generate button
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault(); // stops the page from reloading
-    setResult("Loading... this can take 10 to 20 seconds.");
+    setLoading(true);
+    setError("");
+    setTrip(null);
 
     try {
       // Send the form data to our server route
@@ -27,17 +46,19 @@ export default function Home() {
       const data = await response.json();
 
       if (!response.ok) {
-        setResult(data.error); // show the server's error message
+        setError(data.error); // show the server's error message
       } else {
-        setResult(JSON.stringify(data.trip, null, 2)); // show the trip as text
+        setTrip(data.trip); // save the trip so we can show it
       }
-    } catch (error) {
-      setResult("Something went wrong. Please try again.");
+    } catch (err) {
+      setError("Something went wrong. Please try again.");
     }
+
+    setLoading(false);
   }
 
   return (
-    <main className="min-h-screen flex flex-col items-center justify-center p-6">
+    <main className="min-h-screen flex flex-col items-center p-6 pt-12">
       <h1 className="text-4xl font-bold">AI Travel Planner</h1>
       <p className="mt-3 text-gray-600">
         Pick a destination and budget, and get a complete trip plan.
@@ -79,17 +100,69 @@ export default function Home() {
 
         <button
           type="submit"
-          className="bg-blue-600 text-white rounded p-3 font-semibold hover:bg-blue-700"
+          disabled={loading}
+          className="bg-blue-600 text-white rounded p-3 font-semibold hover:bg-blue-700 disabled:bg-gray-400"
         >
-          Generate Trip
+          {loading ? "Planning your trip..." : "Generate Trip"}
         </button>
       </form>
 
-      {/* Only shows after the button is clicked */}
-      {result && (
-        <pre className="mt-6 p-4 border rounded bg-gray-50 text-gray-900 w-full max-w-2xl whitespace-pre-wrap text-sm">
-          {result}
-        </pre>
+      {/* Error message */}
+      {error && (
+        <p className="mt-6 p-4 border border-red-300 rounded bg-red-50 text-red-700 max-w-md">
+          {error}
+        </p>
+      )}
+
+      {/* The trip, shown as cards */}
+      {trip && (
+        <section className="mt-10 w-full max-w-3xl flex flex-col gap-6 text-gray-900">
+          <h2 className="text-2xl font-bold text-center text-inherit">
+            Your trip to {trip.destination}
+          </h2>
+
+          {trip.days.map((day) => (
+            <div
+              key={day.day}
+              className="border rounded-lg p-5 bg-white shadow-sm"
+            >
+              <h3 className="text-xl font-semibold">
+                Day {day.day}: {day.title}
+              </h3>
+
+              <h4 className="mt-4 font-semibold">Places to visit</h4>
+              <ul className="mt-2 flex flex-col gap-3">
+                {day.places.map((place) => (
+                  <li key={place.name}>
+                    <p className="font-medium">
+                      {place.name}{" "}
+                      <span className="text-gray-500 font-normal">
+                        (₹{place.estimatedCost})
+                      </span>
+                    </p>
+                    <p className="text-sm text-gray-600">{place.description}</p>
+                  </li>
+                ))}
+              </ul>
+
+              <h4 className="mt-4 font-semibold">Where to eat</h4>
+              <ul className="mt-2 flex flex-col gap-2">
+                {day.restaurants.map((restaurant) => (
+                  <li key={restaurant.name}>
+                    <span className="font-medium">{restaurant.name}</span>{" "}
+                    <span className="text-sm text-gray-600">
+                      {restaurant.cuisine} (₹{restaurant.estimatedCost})
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+
+          <p className="text-center font-semibold text-lg">
+            Total estimated cost: ₹{trip.totalEstimatedCost}
+          </p>
+        </section>
       )}
     </main>
   );
