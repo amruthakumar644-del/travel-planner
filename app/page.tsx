@@ -1,9 +1,20 @@
 "use client"; // needed because this page reacts to clicks and typing
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
+
+// Load the map only in the browser (Leaflet needs the browser)
+
+const TripMap = dynamic(() => import("../components/TripMap"), { ssr: false });
 
 // These "types" describe the shape of the data the AI sends back
-type Place = { name: string; description: string; estimatedCost: number };
+type Place = {
+  name: string;
+  description: string;
+  estimatedCost: number;
+  latitude: number;
+  longitude: number;
+};
 type Restaurant = { name: string; cuisine: string; estimatedCost: number };
 type Day = {
   day: number;
@@ -114,12 +125,23 @@ export default function Home() {
         </p>
       )}
 
-      {/* The trip, shown as cards */}
+      {/* The trip: a map, then one card per day */}
       {trip && (
         <section className="mt-10 w-full max-w-3xl flex flex-col gap-6 text-gray-900">
           <h2 className="text-2xl font-bold text-center text-inherit">
             Your trip to {trip.destination}
           </h2>
+
+          <TripMap
+            places={trip.days.flatMap((d) =>
+              d.places.map((p) => ({
+                name: p.name,
+                day: d.day,
+                latitude: p.latitude,
+                longitude: p.longitude,
+              }))
+            )}
+          />
 
           {trip.days.map((day) => (
             <div

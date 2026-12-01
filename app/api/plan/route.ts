@@ -32,13 +32,13 @@ Reply ONLY with JSON in exactly this shape:
     {
       "day": 1,
       "title": "string",
-      "places": [{ "name": "string", "description": "string", "estimatedCost": 0 }],
+      "places": [{ "name": "string", "description": "string", "estimatedCost": 0, "latitude": 0, "longitude": 0 }],
       "restaurants": [{ "name": "string", "cuisine": "string", "estimatedCost": 0 }]
     }
   ],
   "totalEstimatedCost": 0
 }
-Use real places and restaurants. Costs are numbers in rupees.`;
+Use real places and restaurants. Costs are numbers in rupees. Latitude and longitude must be the real decimal coordinates of each place.`;
 
   try {
     // Try up to 3 times if Gemini is busy (errors 503 or 429)
@@ -58,6 +58,7 @@ Use real places and restaurants. Costs are numbers in rupees.`;
             contents: [{ parts: [{ text: prompt }] }],
             generationConfig: { responseMimeType: "application/json" },
           }),
+          signal: AbortSignal.timeout(30000), // give up after 30 seconds
         }
       );
 
