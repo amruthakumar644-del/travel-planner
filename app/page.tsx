@@ -1,10 +1,9 @@
 "use client"; // needed because this page reacts to clicks and typing
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 
 // Load the map only in the browser (Leaflet needs the browser)
-
 const TripMap = dynamic(() => import("../components/TripMap"), { ssr: false });
 
 // These "types" describe the shape of the data the AI sends back
@@ -28,6 +27,13 @@ type Trip = {
   totalEstimatedCost: number;
 };
 
+// A trip we saved, with an id and the date it was saved
+type SavedTrip = {
+  id: string;
+  savedAt: string;
+  trip: Trip;
+};
+
 export default function Home() {
   // What the user types
   const [destination, setDestination] = useState("");
@@ -39,12 +45,62 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  // Saved trips (kept in the browser's storage)
+  const [savedTrips, setSavedTrips] = useState<SavedTrip[]>([]);
+  const [justSaved, setJustSaved] = useState(false);
+
+  // When the page opens, load any saved trips
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("savedTrips");
+      if (stored) setSavedTrips(JSON.parse(stored));
+    } catch (err) {
+      // If the stored data is broken, just start empty
+    }
+  }, []);
+
+  // Save the list to the browser and to our state
+  function updateSavedTrips(list: SavedTrip[]) {
+    setSavedTrips(list);
+    try {
+      localStorage.setItem("savedTrips", JSON.stringify(list));
+    } catch (err) {
+      setError("Could not save. Your browser storage may be full or blocked.");
+    }
+  }
+
+  // Save the trip that is on screen
+  function saveTrip() {
+    if (!trip) return;
+    const entry: SavedTrip = {
+      id: Date.now().toString(),
+      savedAt: new Date().toLocaleDateString(),
+      trip,
+    };
+    updateSavedTrips([entry, ...savedTrips]);
+    setJustSaved(true);
+  }
+
+  // Show a saved trip again
+  function openTrip(saved: SavedTrip) {
+    setTrip(saved.trip);
+    setError("");
+    setJustSaved(true); // it is already saved
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // Remove a saved trip
+  function deleteTrip(id: string) {
+    updateSavedTrips(savedTrips.filter((t) => t.id !== id));
+  }
+
   // This runs when the user clicks the Generate button
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault(); // stops the page from reloading
     setLoading(true);
     setError("");
     setTrip(null);
+    setJustSaved(false);
 
     try {
       // Send the form data to our server route
@@ -184,8 +240,58 @@ export default function Home() {
           <p className="text-center font-semibold text-lg">
             Total estimated cost: ₹{trip.totalEstimatedCost}
           </p>
+
+          <button
+            onClick={saveTrip}
+            disabled={justSaved}
+            className="self-center bg-green-600 text-white rounded px-6 py-3 font-semibold hover:bg-green-700 disabled:bg-gray-400"
+          >
+            {justSaved ? "Saved ✓" : "Save this trip"}
+          </button>
         </section>
       )}
+
+      {/* My Trips: the list of saved trips */}
+      <section className="mt-12 w-full max-w-3xl">
+        <h2 className="text-2xl font-bold">My Trips</h2>
+
+        {savedTrips.length === 0 ? (
+          <p className="mt-3 text-gray-600">
+            No saved trips yet. Generate a trip and click "Save this trip".
+          </p>
+        ) : (
+          <ul className="mt-4 flex flex-col gap-3">
+            {savedTrips.map((saved) => (
+              <li
+                key={saved.id}
+                className="border rounded-lg p-4 flex items-center justify-between gap-4"
+              >
+                <div>
+                  <p className="font-semibold">{saved.trip.destination}</p>
+                  <p className="text-sm text-gray-600">
+                    {saved.trip.days.length} days · ₹
+                    {saved.trip.totalEstimatedCost} · saved {saved.savedAt}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => openTrip(saved)}
+                    className="border rounded px-3 py-2 hover:bg-gray-100"
+                  >
+                    Open
+                  </button>
+                  <button
+                    onClick={() => deleteTrip(saved.id)}
+                    className="border border-red-300 text-red-700 rounded px-3 py-2 hover:bg-red-50"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </main>
   );
 }
